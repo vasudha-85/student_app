@@ -1,0 +1,7 @@
+/*
+ * Minimal devicetree overlay for nRF52820
+ * This chip has very limited peripherals
+ * We only need GPIO and Radio for BLE beacon
+ */
+
+/* This file intentionally left minimal - nRF52820 has limited peripherals */

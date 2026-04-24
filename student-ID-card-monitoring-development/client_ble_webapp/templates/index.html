@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classroom BLE Monitor - Choose Mode</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 50px;
+        }
+
+        .header h1 {
+            font-size: 42px;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            font-size: 18px;
+            opacity: 0.9;
+        }
+
+        .mode-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .mode-card {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            cursor: pointer;
+            text-decoration: none;
+            color: inherit;
+            display: block;
+        }
+
+        .mode-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 50px rgba(0,0,0,0.3);
+        }
+
+        .mode-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .mode-title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #2d3748;
+            text-align: center;
+        }
+
+        .mode-description {
+            font-size: 15px;
+            color: #4a5568;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
+        .mode-features {
+            list-style: none;
+            margin-bottom: 20px;
+        }
+
+        .mode-features li {
+            padding: 8px 0;
+            color: #718096;
+            font-size: 14px;
+        }
+
+        .mode-features li:before {
+            content: "✓ ";
+            color: #48bb78;
+            font-weight: bold;
+            margin-right: 8px;
+        }
+
+        .mode-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .badge-recommended {
+            background: #48bb78;
+            color: white;
+        }
+
+        .badge-advanced {
+            background: #4299e1;
+            color: white;
+        }
+
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.3s ease;
+            text-align: center;
+            text-decoration: none;
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+        }
+
+        .info-box {
+            background: rgba(255,255,255,0.95);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        .info-box h3 {
+            color: #2d3748;
+            margin-bottom: 10px;
+        }
+
+        .info-box p {
+            color: #4a5568;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 32px;
+            }
+            
+            .mode-cards {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏫 Classroom BLE Monitor</h1>
+            <p>Real-time Student Safety Tracking System</p>
+        </div>
+
+        <div class="mode-cards">
+            <!-- Offline Mode (Recommended) -->
+            <div class="mode-card" onclick="window.location.href='/offline'">
+                <div class="mode-badge badge-recommended">✨ RECOMMENDED</div>
+                <div class="mode-icon">📱</div>
+                <div class="mode-title">Offline Mode</div>
+                <div class="mode-description">
+                    Connect directly to your own ESP32 via browser. Perfect for local monitoring on any device in your network.
+                </div>
+                <ul class="mode-features">
+                    <li>Each device connects to its own ESP32</li>
+                    <li>Works on any laptop in local network</li>
+                    <li>No server-side serial connection needed</li>
+                    <li>Requires Chrome or Edge browser</li>
+                    <li>Fully decentralized architecture</li>
+                </ul>
+                <button class="btn">Launch Offline Mode</button>
+            </div>
+
+            <!-- Server Mode -->
+            <div class="mode-card" onclick="window.location.href='/server'">
+                <div class="mode-badge badge-advanced">🖥️ SERVER MODE</div>
+                <div class="mode-icon">🌐</div>
+                <div class="mode-title">Server Mode</div>
+                <div class="mode-description">
+                    Server connects to one ESP32 and shares data with all clients. Useful for centralized monitoring.
+                </div>
+                <ul class="mode-features">
+                    <li>Single ESP32 connection on server</li>
+                    <li>All clients see same data</li>
+                    <li>Real-time sync via WebSocket</li>
+                    <li>Works on any browser</li>
+                    <li>Centralized data collection</li>
+                </ul>
+                <button class="btn">Launch Server Mode</button>
+            </div>
+        </div>
+
+        <div class="info-box">
+            <h3>💡 Which mode should I choose?</h3>
+            <p>
+                Choose <strong>Offline Mode</strong> if each person needs to monitor their own ESP32 device (e.g., multiple classrooms with separate devices).
+                <br><br>
+                Choose <strong>Server Mode</strong> if you want everyone to see data from one central ESP32 device (e.g., single monitoring station).
+            </p>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,6 @@
+menu "nrf (/home/chandrashekar/nrf/nrf)"
+osource "/home/chandrashekar/nrf/nrf/sysbuild/Kconfig.sysbuild"
+config ZEPHYR_NRF_MODULE
+	bool
+	default y
+endmenu

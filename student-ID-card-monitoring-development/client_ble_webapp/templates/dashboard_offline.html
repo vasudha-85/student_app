@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classroom BLE Monitor - Offline Mode</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+<body>
+    <div class="dashboard">
+        <!-- Header -->
+        <header class="dashboard-header">
+            <div class="header-left">
+                <h1>🏫 Classroom BLE Monitor</h1>
+                <p class="subtitle">Real-time Student Safety Tracking</p>
+            </div>
+            <div class="header-right">
+                <div class="status-badges">
+                    <span class="badge badge-warning" id="serialStatus">
+                        <span class="status-icon">⚠️</span>
+                        <span class="status-text">Not Connected</span>
+                    </span>
+                </div>
+                <button class="btn btn-primary" id="connectButton">
+                    📱 Connect to ESP32
+                </button>
+                <div class="clock" id="clock">--:--:--</div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="dashboard-content">
+            <!-- Stats Cards -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">👥</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="totalStudents">0</div>
+                        <div class="stat-label">Total Students</div>
+                    </div>
+                </div>
+                <div class="stat-card stat-danger">
+                    <div class="stat-icon">🚨</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="dangerCount">0</div>
+                        <div class="stat-label">In Danger</div>
+                    </div>
+                </div>
+                <div class="stat-card stat-safe">
+                    <div class="stat-icon">✅</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="safeCount">0</div>
+                        <div class="stat-label">Safe</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">⏱️</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="lastUpdate">Never</div>
+                        <div class="stat-label">Last Update</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Grid -->
+            <div class="main-grid">
+                <!-- Students List -->
+                <div class="content-section">
+                    <div class="section-header">
+                        <h2>👥 Active Students</h2>
+                        <span class="badge" id="studentCount">0 Students</span>
+                    </div>
+                    <div class="students-grid" id="studentsGrid">
+                        <div class="empty-state">
+                            <div class="empty-icon">📱</div>
+                            <p>Click "Connect to ESP32" to start monitoring</p>
+                            <small>Make sure you're using Chrome or Edge browser</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Alerts -->
+                <div class="content-section alerts-section">
+                    <div class="section-header">
+                        <h2>🚨 Recent Alerts</h2>
+                        <span class="badge badge-danger" id="alertCount">0 Alerts</span>
+                    </div>
+                    <div class="alerts-timeline" id="alertsTimeline">
+                        <div class="empty-state">
+                            <div class="empty-icon">✅</div>
+                            <p>No danger alerts</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Danger Alert Modal -->
+    <div class="modal" id="dangerModal">
+        <div class="modal-content modal-danger">
+            <div class="modal-icon">🚨</div>
+            <h2>DANGER ALERT!</h2>
+            <p id="dangerMessage">A student needs immediate attention!</p>
+            <button class="btn btn-danger" onclick="closeDangerModal()">Acknowledge</button>
+        </div>
+    </div>
+
+    <!-- Connection Instructions Modal -->
+    <div class="modal" id="instructionsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📱 How to Connect</h2>
+                <button class="close-btn" onclick="closeInstructionsModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="instruction-step">
+                    <div class="step-number">1</div>
+                    <div class="step-content">
+                        <h3>Browser Requirement</h3>
+                        <p>Use <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong> browser (Web Serial API required)</p>
+                    </div>
+                </div>
+                <div class="instruction-step">
+                    <div class="step-number">2</div>
+                    <div class="step-content">
+                        <h3>Connect ESP32</h3>
+                        <p>Connect your ESP32 device to this computer via USB</p>
+                    </div>
+                </div>
+                <div class="instruction-step">
+                    <div class="step-number">3</div>
+                    <div class="step-content">
+                        <h3>Click Connect</h3>
+                        <p>Click "Connect to ESP32" button and select your device (usually CP2102 or CH340)</p>
+                    </div>
+                </div>
+                <div class="instruction-step">
+                    <div class="step-number">4</div>
+                    <div class="step-content">
+                        <h3>Start Monitoring</h3>
+                        <p>Once connected, student data will appear automatically</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="closeInstructionsModal()">Got It!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="{{ url_for('static', filename='js/serial-client.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/dashboard-offline.js') }}"></script>
+</body>
+</html>

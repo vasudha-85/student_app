@@ -1,0 +1,1 @@
+"nrf":"/home/chandrashekar/nrf/nrf":"/home/chandrashekar/nrf/nrf/sysbuild"

@@ -1,0 +1,13 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "default",
+      "hidden": false,
+      "cacheVariables": {
+        "Python3_EXECUTABLE": "$env{HOME}/nrf-tools/zephyr-venv/bin/python3",
+        "CMAKE_MAKE_PROGRAM": "/usr/bin/ninja"
+      }
+    }
+  ]
+}

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classroom BLE Monitor Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <div class="header-left">
+                    <h1 class="header-title">
+                        <span class="icon">🏫</span>
+                        Classroom BLE Monitor
+                    </h1>
+                </div>
+                <div class="header-right">
+                    <button class="btn btn-ports" onclick="showPortSelector()">
+                        <span class="btn-icon">🔌</span>
+                        Ports
+                    </button>
+                    <div class="status-badge" id="serialStatus" style="margin-left: 10px;">
+                        <span class="status-dot status-disconnected"></span>
+                        <span class="status-text">ESP32: Disconnected</span>
+                    </div>
+                    <div class="status-badge" id="connectionStatus">
+                        <span class="status-dot status-disconnected"></span>
+                        <span class="status-text">WebSocket: Connecting...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main">
+        <div class="container">
+            <!-- Stats Cards -->
+            <div class="stats-grid">
+                <div class="stat-card stat-card-servers">
+                    <div class="stat-icon">📡</div>
+                    <div class="stat-content">
+                        <div class="stat-label">BLE Servers</div>
+                        <div class="stat-value" id="serverCount">0</div>
+                        <div class="stat-sublabel" id="serverStatus">Scanning...</div>
+                    </div>
+                </div>
+
+                <div class="stat-card stat-card-students">
+                    <div class="stat-icon">👥</div>
+                    <div class="stat-content">
+                        <div class="stat-label">Active Students</div>
+                        <div class="stat-value" id="studentCount">0</div>
+                        <div class="stat-sublabel">Currently monitored</div>
+                    </div>
+                </div>
+
+                <div class="stat-card stat-card-alerts">
+                    <div class="stat-icon">🚨</div>
+                    <div class="stat-content">
+                        <div class="stat-label">Active Alerts</div>
+                        <div class="stat-value" id="alertCount">0</div>
+                        <div class="stat-sublabel">Students in danger</div>
+                    </div>
+                </div>
+
+                <div class="stat-card stat-card-time">
+                    <div class="stat-icon">🕐</div>
+                    <div class="stat-content">
+                        <div class="stat-label">Last Update</div>
+                        <div class="stat-value stat-time" id="lastUpdate">--:--:--</div>
+                        <div class="stat-sublabel">Real-time monitoring</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Students Grid by Classroom -->
+            <section class="section">
+                <div class="section-header">
+                    <h2 class="section-title">
+                        <span class="icon">👨‍🎓</span>
+                        Active Students by Classroom
+                    </h2>
+                    <button class="btn btn-refresh" onclick="refreshData()">
+                        <span class="btn-icon">🔄</span>
+                        Refresh
+                    </button>
+                </div>
+                <div id="studentsContainer">
+                    <!-- Classroom sections will be inserted here dynamically -->
+                    <div class="empty-state">
+                        <div class="empty-icon">📭</div>
+                        <div class="empty-text">No students detected yet</div>
+                        <div class="empty-subtext">Waiting for BLE notifications...</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Alerts Timeline -->
+            <section class="section">
+                <div class="section-header">
+                    <h2 class="section-title">
+                        <span class="icon">⚠️</span>
+                        Recent Alerts
+                    </h2>
+                    <button class="btn btn-clear" onclick="clearAlerts()">
+                        <span class="btn-icon">🗑️</span>
+                        Clear
+                    </button>
+                </div>
+                <div class="alerts-container" id="alertsContainer">
+                    <div class="empty-state-small">
+                        <div class="empty-text">No alerts yet</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- History Log -->
+            <section class="section">
+                <div class="section-header">
+                    <h2 class="section-title">
+                        <span class="icon">📜</span>
+                        Activity History
+                    </h2>
+                    <button class="btn btn-refresh" onclick="loadHistory()">
+                        <span class="btn-icon">🔄</span>
+                        Refresh
+                    </button>
+                </div>
+                <div class="history-container" id="historyContainer">
+                    <div class="empty-state-small">
+                        <div class="empty-text">No activity yet</div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Danger Alert Modal -->
+    <div class="modal" id="dangerModal">
+        <div class="modal-content modal-danger">
+            <div class="modal-icon">🚨</div>
+            <h2 class="modal-title">DANGER ALERT!</h2>
+            <p class="modal-message" id="dangerMessage">A student needs immediate attention!</p>
+            <button class="btn btn-danger-ack" onclick="closeDangerModal()">
+                Acknowledge
+            </button>
+        </div>
+    </div>
+
+    <!-- Port Selector Modal -->
+    <div class="modal" id="portModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">🔌 Select Serial Port</h2>
+                <button class="modal-close" onclick="closePortModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="port-info">
+                    <p><strong>Current Port:</strong> <span id="currentPort">Loading...</span></p>
+                    <p><strong>Mode:</strong> <span id="currentMode">Loading...</span></p>
+                </div>
+                <div class="port-list" id="portList">
+                    <div class="loading">Loading available ports...</div>
+                </div>
+                <button class="btn btn-refresh" onclick="refreshPorts()" style="margin-top: 10px;">
+                    <span class="btn-icon">🔄</span>
+                    Refresh Ports
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sound for alerts -->
+    <audio id="alertSound" preload="auto">
+        <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuAyO7ZfT0FGmm98OKfUgwOUKzj67JpHAQ2jdXuzn0vBSF0wuroihYHGGK34emhUQsLTKXh6raRSgoZZbbp552RRQoOTqXe6rWbSAcZZrTi56mRQgoRUKfe6rWaRwgYZbPg6KyRQAoRUafe6rWaRwgXZLLf56yQQQoQUKXe6rWZRggXY7Lf56uPQgoQT6Xd6rSaRggWY7He56uPQQkPTqTd6rSZRQgWYrHe5quOQQgOTaPc6rOYRQgVYbDd5qqNQQgMTKLb6rKXRAcUYK/c5amMQQcLS6Hb6bGWQwcTYK7b5aiLQAcKSqDa6LCVQgYSX67a5KeJPwYJSZ/Z56+UQQYRXqzZ5KaIPgYISJ7Y5q6TQAURXavY46WIPQYHRp3X5a2SPgQPW6rX46SHPAUGRJvW5KySPQQOWqnW4qOGOwUEQprV46uRPAMMWajV4aKFOgQDQJnU4qqQOwsLWKfU4KCEOQMCPpfT4amPOgoKV6bT356COAIBPZbS4KiOOQkJVqXS3pyBNwEAPJXR36eMOAgIVaTS3ZqANQAAOpTQ3qWLNwcHU6PR3JmAMwAAOZPP3aSKNgYGUqLQ25h/MgAAOJLO3KOJNQUFUaHO2pd+MQAANpHN26KIMwQEUKDN2ZZ9LwAANZDM2qGHMgMDT5/M2ZR8LgABNI7L2aCGMQICTp7L2JN7LQACMo3K2J+FMAEBTZzK15J6LAACMozJ156E" type="audio/wav">
+    </audio>
+
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

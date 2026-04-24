@@ -1,0 +1,194 @@
+2026-01-12 15:05:34,333 - __main__ - INFO - 🚀 Starting IoT Listener Service...
+2026-01-12 15:05:34,333 - __main__ - INFO - 📍 Listener running on http://0.0.0.0:8018
+2026-01-12 15:05:34,333 - __main__ - INFO - 📍 Send notifications to: http://localhost:8018/listener
+2026-01-12 15:05:34,333 - __main__ - INFO - 📍 View notifications at: http://localhost:8018/notifications
+INFO:     Started server process [35019]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8018 (Press CTRL+C to quit)
+2026-01-12 15:05:36,695 - __main__ - INFO - 📨 Received notification
+2026-01-12 15:05:36,695 - __main__ - INFO -    Raw data keys: ['m2m:sgn']
+2026-01-12 15:05:36,696 - __main__ - INFO -    Full data: {
+  "m2m:sgn": {
+    "sur": "Mobius/AE-SM/SM01-0032-0002/Data/sub-15-0",
+    "nev": {
+      "rep": {
+        "m2m:cin": {
+          "rn": "4-20260112093537778",
+          "ty": 4,
+          "pi": "3-20260112064725093216",
+          "ri": "4-20260112093537778689",
+          "ct": "20260112T093537",
+          "lt": "20260112T093537",
+          "st": 1854,
+          "et": "20280112T093537",
+          "cs": 52,
+          "con": "['{\"stu12\":[0,-63],\"stu123\":[0,-60]}', '1768210535']",
+          "l...
+2026-01-12 15:05:36,696 - __main__ - INFO -    Detected OneM2M format, parsing...
+2026-01-12 15:05:36,696 - __main__ - INFO -    Detected nested m2m:sgn format
+2026-01-12 15:05:36,696 - __main__ - INFO -    Navigated: sgn keys=['sur', 'nev', 'rvi'], nev keys=['rep', 'net'], rep keys=['m2m:cin']
+2026-01-12 15:05:36,696 - __main__ - INFO -    Classroom: Classroom 2 (pi: 3-20260112064725093216)
+2026-01-12 15:05:36,696 - __main__ - INFO -    con_raw type: str
+2026-01-12 15:05:36,696 - __main__ - INFO -    con_raw value: '[\'{"stu12":[0,-63],"stu123":[0,-60]}\', \'1768210535\']'
+2026-01-12 15:05:36,696 - __main__ - INFO -    con is string, parsing...
+2026-01-12 15:05:36,697 - __main__ - INFO -    First parse failed, trying with quote conversion...
+2026-01-12 15:05:36,697 - __main__ - INFO -    Parsed with ast.literal_eval to: list
+2026-01-12 15:05:36,697 - __main__ - INFO -    Latency: 1697ms (ESP32→ctop→listener)
+2026-01-12 15:05:36,697 - __main__ - INFO -    Parsed: Student 12 in Classroom 2 - Danger: 0, RSSI: -63
+2026-01-12 15:05:36,697 - __main__ - INFO -    Parsed: Student 123 in Classroom 2 - Danger: 0, RSSI: -60
+2026-01-12 15:05:36,697 - __main__ - INFO -    📍 Updated location data: Student 12 in Classroom 2 with RSSI -63
+2026-01-12 15:05:36,697 - __main__ - INFO -    📍 Updated location data: Student 123 in Classroom 2 with RSSI -60
+2026-01-12 15:05:36,697 - __main__ - INFO -    ✅ Queued: Student 12 in Classroom 2 (Best RSSI: -63 dBm)
+2026-01-12 15:05:36,698 - __main__ - INFO -    ✅ Queued: Student 123 in Classroom 2 (Best RSSI: -60 dBm)
+/home/chandrashekar/projects/client_ble_webapp/listener.py:345: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  "received_at": datetime.utcnow().isoformat() + 'Z',
+INFO:     10.4.21.208:58360 - "POST /listener HTTP/1.1" 200 OK
+2026-01-12 15:05:40,211 - __main__ - INFO - 📨 Received notification
+2026-01-12 15:05:40,211 - __main__ - INFO -    Raw data keys: ['m2m:sgn']
+2026-01-12 15:05:40,214 - __main__ - INFO -    Full data: {
+  "m2m:sgn": {
+    "sur": "Mobius/AE-SM/SM01-0032-0002/Data/sub-15-0",
+    "nev": {
+      "rep": {
+        "m2m:cin": {
+          "rn": "4-20260112093541286",
+          "ty": 4,
+          "pi": "3-20260112064725093216",
+          "ri": "4-20260112093541286373",
+          "ct": "20260112T093541",
+          "lt": "20260112T093541",
+          "st": 1855,
+          "et": "20280112T093541",
+          "cs": 52,
+          "con": "['{\"stu12\":[0,-62],\"stu123\":[0,-60]}', '1768210539']",
+          "l...
+2026-01-12 15:05:40,214 - __main__ - INFO -    Detected OneM2M format, parsing...
+2026-01-12 15:05:40,214 - __main__ - INFO -    Detected nested m2m:sgn format
+2026-01-12 15:05:40,214 - __main__ - INFO -    Navigated: sgn keys=['sur', 'nev', 'rvi'], nev keys=['rep', 'net'], rep keys=['m2m:cin']
+2026-01-12 15:05:40,214 - __main__ - INFO -    Classroom: Classroom 2 (pi: 3-20260112064725093216)
+2026-01-12 15:05:40,214 - __main__ - INFO -    con_raw type: str
+2026-01-12 15:05:40,214 - __main__ - INFO -    con_raw value: '[\'{"stu12":[0,-62],"stu123":[0,-60]}\', \'1768210539\']'
+2026-01-12 15:05:40,214 - __main__ - INFO -    con is string, parsing...
+2026-01-12 15:05:40,214 - __main__ - INFO -    First parse failed, trying with quote conversion...
+2026-01-12 15:05:40,215 - __main__ - INFO -    Parsed with ast.literal_eval to: list
+2026-01-12 15:05:40,215 - __main__ - INFO -    Latency: 1215ms (ESP32→ctop→listener)
+2026-01-12 15:05:40,215 - __main__ - INFO -    Parsed: Student 12 in Classroom 2 - Danger: 0, RSSI: -62
+2026-01-12 15:05:40,215 - __main__ - INFO -    Parsed: Student 123 in Classroom 2 - Danger: 0, RSSI: -60
+2026-01-12 15:05:40,215 - __main__ - INFO -    📍 Updated location data: Student 12 in Classroom 2 with RSSI -62
+2026-01-12 15:05:40,215 - __main__ - INFO -    📍 Updated location data: Student 123 in Classroom 2 with RSSI -60
+2026-01-12 15:05:40,215 - __main__ - INFO -    ✅ Queued: Student 12 in Classroom 2 (Best RSSI: -62 dBm)
+2026-01-12 15:05:40,215 - __main__ - INFO -    ✅ Queued: Student 123 in Classroom 2 (Best RSSI: -60 dBm)
+INFO:     10.4.21.208:58744 - "POST /listener HTTP/1.1" 200 OK
+2026-01-12 15:05:44,225 - __main__ - INFO - 📨 Received notification
+2026-01-12 15:05:44,225 - __main__ - INFO -    Raw data keys: ['m2m:sgn']
+2026-01-12 15:05:44,225 - __main__ - INFO -    Full data: {
+  "m2m:sgn": {
+    "sur": "Mobius/AE-SM/SM01-0032-0002/Data/sub-15-0",
+    "nev": {
+      "rep": {
+        "m2m:cin": {
+          "rn": "4-20260112093545304",
+          "ty": 4,
+          "pi": "3-20260112064725093216",
+          "ri": "4-20260112093545304829",
+          "ct": "20260112T093545",
+          "lt": "20260112T093545",
+          "st": 1856,
+          "et": "20280112T093545",
+          "cs": 52,
+          "con": "['{\"stu12\":[0,-60],\"stu123\":[0,-60]}', '1768210543']",
+          "l...
+2026-01-12 15:05:44,225 - __main__ - INFO -    Detected OneM2M format, parsing...
+2026-01-12 15:05:44,225 - __main__ - INFO -    Detected nested m2m:sgn format
+2026-01-12 15:05:44,225 - __main__ - INFO -    Navigated: sgn keys=['sur', 'nev', 'rvi'], nev keys=['rep', 'net'], rep keys=['m2m:cin']
+2026-01-12 15:05:44,225 - __main__ - INFO -    Classroom: Classroom 2 (pi: 3-20260112064725093216)
+2026-01-12 15:05:44,226 - __main__ - INFO -    con_raw type: str
+2026-01-12 15:05:44,226 - __main__ - INFO -    con_raw value: '[\'{"stu12":[0,-60],"stu123":[0,-60]}\', \'1768210543\']'
+2026-01-12 15:05:44,226 - __main__ - INFO -    con is string, parsing...
+2026-01-12 15:05:44,226 - __main__ - INFO -    First parse failed, trying with quote conversion...
+2026-01-12 15:05:44,226 - __main__ - INFO -    Parsed with ast.literal_eval to: list
+2026-01-12 15:05:44,227 - __main__ - INFO -    Latency: 1227ms (ESP32→ctop→listener)
+2026-01-12 15:05:44,227 - __main__ - INFO -    Parsed: Student 12 in Classroom 2 - Danger: 0, RSSI: -60
+2026-01-12 15:05:44,227 - __main__ - INFO -    Parsed: Student 123 in Classroom 2 - Danger: 0, RSSI: -60
+2026-01-12 15:05:44,227 - __main__ - INFO -    📍 Updated location data: Student 12 in Classroom 2 with RSSI -60
+2026-01-12 15:05:44,227 - __main__ - INFO -    📍 Updated location data: Student 123 in Classroom 2 with RSSI -60
+2026-01-12 15:05:44,227 - __main__ - INFO -    ✅ Queued: Student 12 in Classroom 2 (Best RSSI: -60 dBm)
+2026-01-12 15:05:44,227 - __main__ - INFO -    ✅ Queued: Student 123 in Classroom 2 (Best RSSI: -60 dBm)
+INFO:     10.4.21.208:59146 - "POST /listener HTTP/1.1" 200 OK
+2026-01-12 15:05:47,725 - __main__ - INFO - 📨 Received notification
+2026-01-12 15:05:47,725 - __main__ - INFO -    Raw data keys: ['m2m:sgn']
+2026-01-12 15:05:47,725 - __main__ - INFO -    Full data: {
+  "m2m:sgn": {
+    "sur": "Mobius/AE-SM/SM01-0032-0002/Data/sub-15-0",
+    "nev": {
+      "rep": {
+        "m2m:cin": {
+          "rn": "4-20260112093548817",
+          "ty": 4,
+          "pi": "3-20260112064725093216",
+          "ri": "4-20260112093548817554",
+          "ct": "20260112T093548",
+          "lt": "20260112T093548",
+          "st": 1857,
+          "et": "20280112T093548",
+          "cs": 52,
+          "con": "['{\"stu12\":[0,-60],\"stu123\":[0,-60]}', '1768210546']",
+          "l...
+2026-01-12 15:05:47,726 - __main__ - INFO -    Detected OneM2M format, parsing...
+2026-01-12 15:05:47,726 - __main__ - INFO -    Detected nested m2m:sgn format
+2026-01-12 15:05:47,726 - __main__ - INFO -    Navigated: sgn keys=['sur', 'nev', 'rvi'], nev keys=['rep', 'net'], rep keys=['m2m:cin']
+2026-01-12 15:05:47,726 - __main__ - INFO -    Classroom: Classroom 2 (pi: 3-20260112064725093216)
+2026-01-12 15:05:47,726 - __main__ - INFO -    con_raw type: str
+2026-01-12 15:05:47,726 - __main__ - INFO -    con_raw value: '[\'{"stu12":[0,-60],"stu123":[0,-60]}\', \'1768210546\']'
+2026-01-12 15:05:47,726 - __main__ - INFO -    con is string, parsing...
+2026-01-12 15:05:47,726 - __main__ - INFO -    First parse failed, trying with quote conversion...
+2026-01-12 15:05:47,726 - __main__ - INFO -    Parsed with ast.literal_eval to: list
+2026-01-12 15:05:47,727 - __main__ - INFO -    Latency: 1727ms (ESP32→ctop→listener)
+2026-01-12 15:05:47,727 - __main__ - INFO -    Parsed: Student 12 in Classroom 2 - Danger: 0, RSSI: -60
+2026-01-12 15:05:47,727 - __main__ - INFO -    Parsed: Student 123 in Classroom 2 - Danger: 0, RSSI: -60
+2026-01-12 15:05:47,727 - __main__ - INFO -    📍 Updated location data: Student 12 in Classroom 2 with RSSI -60
+2026-01-12 15:05:47,727 - __main__ - INFO -    📍 Updated location data: Student 123 in Classroom 2 with RSSI -60
+2026-01-12 15:05:47,727 - __main__ - INFO -    ✅ Queued: Student 12 in Classroom 2 (Best RSSI: -60 dBm)
+2026-01-12 15:05:47,727 - __main__ - INFO -    ✅ Queued: Student 123 in Classroom 2 (Best RSSI: -60 dBm)
+INFO:     10.4.21.208:59506 - "POST /listener HTTP/1.1" 200 OK
+2026-01-12 15:05:51,266 - __main__ - INFO - 📨 Received notification
+2026-01-12 15:05:51,266 - __main__ - INFO -    Raw data keys: ['m2m:sgn']
+2026-01-12 15:05:51,266 - __main__ - INFO -    Full data: {
+  "m2m:sgn": {
+    "sur": "Mobius/AE-SM/SM01-0032-0002/Data/sub-15-0",
+    "nev": {
+      "rep": {
+        "m2m:cin": {
+          "rn": "4-20260112093552346",
+          "ty": 4,
+          "pi": "3-20260112064725093216",
+          "ri": "4-20260112093552346514",
+          "ct": "20260112T093552",
+          "lt": "20260112T093552",
+          "st": 1858,
+          "et": "20280112T093552",
+          "cs": 52,
+          "con": "['{\"stu12\":[0,-60],\"stu123\":[0,-60]}', '1768210550']",
+          "l...
+2026-01-12 15:05:51,266 - __main__ - INFO -    Detected OneM2M format, parsing...
+2026-01-12 15:05:51,266 - __main__ - INFO -    Detected nested m2m:sgn format
+2026-01-12 15:05:51,266 - __main__ - INFO -    Navigated: sgn keys=['sur', 'nev', 'rvi'], nev keys=['rep', 'net'], rep keys=['m2m:cin']
+2026-01-12 15:05:51,266 - __main__ - INFO -    Classroom: Classroom 2 (pi: 3-20260112064725093216)
+2026-01-12 15:05:51,266 - __main__ - INFO -    con_raw type: str
+2026-01-12 15:05:51,266 - __main__ - INFO -    con_raw value: '[\'{"stu12":[0,-60],"stu123":[0,-60]}\', \'1768210550\']'
+2026-01-12 15:05:51,266 - __main__ - INFO -    con is string, parsing...
+2026-01-12 15:05:51,266 - __main__ - INFO -    First parse failed, trying with quote conversion...
+2026-01-12 15:05:51,267 - __main__ - INFO -    Parsed with ast.literal_eval to: list
+2026-01-12 15:05:51,267 - __main__ - INFO -    Latency: 1267ms (ESP32→ctop→listener)
+2026-01-12 15:05:51,267 - __main__ - INFO -    Parsed: Student 12 in Classroom 2 - Danger: 0, RSSI: -60
+2026-01-12 15:05:51,267 - __main__ - INFO -    Parsed: Student 123 in Classroom 2 - Danger: 0, RSSI: -60
+2026-01-12 15:05:51,267 - __main__ - INFO -    📍 Updated location data: Student 12 in Classroom 2 with RSSI -60
+2026-01-12 15:05:51,267 - __main__ - INFO -    📍 Updated location data: Student 123 in Classroom 2 with RSSI -60
+2026-01-12 15:05:51,267 - __main__ - INFO -    ✅ Queued: Student 12 in Classroom 2 (Best RSSI: -60 dBm)
+2026-01-12 15:05:51,267 - __main__ - INFO -    ✅ Queued: Student 123 in Classroom 2 (Best RSSI: -60 dBm)
+INFO:     10.4.21.208:59876 - "POST /listener HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [35019]

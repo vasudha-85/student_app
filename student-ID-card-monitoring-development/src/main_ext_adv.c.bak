@@ -1,0 +1,374 @@
+/*
+ * SCRC Ultra-Low-Power BLE Safety Beacon
+ * Student safety tracking with dual-mode operation
+ * 
+ * Features:
+ * - Safe Mode: Advertises student ID every 10 seconds (continuous)
+ * - Danger Mode: Sends exactly 3 alerts at 5-second intervals when button pressed
+ * - Button presses ignored during active danger transmission
+ * - No LED to maximize battery life
+ */
+
+#include <zephyr/kernel.h>
+#include <zephyr/drivers/gpio.h>
+#include <zephyr/bluetooth/bluetooth.h>
+#include <zephyr/bluetooth/hci.h>
+#include <zephyr/logging/log.h>
+#include <SEGGER_RTT.h>
+
+LOG_MODULE_REGISTER(scrc_tag, LOG_LEVEL_DBG);
+
+/* Configuration */
+#define STUDENT_ID              123
+#define BUTTON_PIN              6
+
+/* BLE Advertising Intervals (in units of 0.625ms) */
+#define ADV_INT_SAFE_MIN        4800    /* 3s  = 4800 * 0.625ms */
+#define ADV_INT_SAFE_MAX        4800
+#define ADV_INT_DANGER_MIN      3200    /* 2s = 3200 * 0.625ms */
+#define ADV_INT_DANGER_MAX      3200
+
+/* Danger mode configuration */
+#define DANGER_TRANSMIT_COUNT   3      /* Exactly 3 transmissions in danger mode */
+
+/* Device State */
+typedef enum {
+    MODE_SAFE = 0,
+    MODE_DANGER = 1
+} device_mode_t;
+
+static device_mode_t current_mode = MODE_SAFE;
+static bool danger_mode_active = false;
+static const struct device *gpio_dev = DEVICE_DT_GET(DT_NODELABEL(gpio0));
+static struct gpio_callback button_cb_data;
+static struct k_work button_work;
+static struct k_work safe_mode_work;
+
+/* Extended Advertising Set */
+static struct bt_le_ext_adv *adv_set;
+
+/* Manufacturer Data Structure */
+struct manufacturer_data {
+    uint16_t company_id;  /* 0xFFFF = Test/Development */
+    uint8_t  id;          /* Student/Device ID */
+    uint8_t  status;      /* 0=Safe, 1=Danger */
+} __packed;
+
+static struct manufacturer_data mfg_data_safe = {
+    .company_id = 0xFFFF,
+    .id = STUDENT_ID,
+    .status = 0  /* Safe mode - no danger */
+};
+
+static struct manufacturer_data mfg_data_danger = {
+    .company_id = 0xFFFF,
+    .id = STUDENT_ID,
+    .status = 1  /* Danger mode */
+};
+
+/* BLE Advertising Data - will be updated based on mode */
+static struct bt_data adv_data[] = {
+    BT_DATA_BYTES(BT_DATA_FLAGS, (BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR)),
+    BT_DATA_BYTES(BT_DATA_UUID128_ALL,
+        0xf0, 0xde, 0xbc, 0x9a, 0x78, 0x56, 0x34, 0x12,
+        0x78, 0x56, 0x34, 0x12, 0x78, 0x56, 0x34, 0x12),
+    BT_DATA(BT_DATA_MANUFACTURER_DATA, &mfg_data_safe, sizeof(mfg_data_safe)),
+};
+
+/*
+ * Callback: Called when extended advertising completes specified number of events
+ */
+static void adv_sent_cb(struct bt_le_ext_adv *adv, struct bt_le_ext_adv_sent_info *info)
+{
+    LOG_INF("Danger mode complete: %d transmissions sent", info->num_sent);
+    
+    /* Schedule switch back to safe mode */
+    k_work_submit(&safe_mode_work);
+}
+
+static struct bt_le_ext_adv_cb adv_callbacks = {
+    .sent = adv_sent_cb,
+};
+
+/*
+ * Work handler: Revert from DANGER to SAFE mode
+ */
+static void safe_mode_work_fn(struct k_work *work)
+{
+    int err;
+    struct bt_le_adv_param adv_param;
+    struct bt_le_ext_adv_start_param start_param;
+
+    LOG_INF("Reverting to SAFE mode");
+
+    danger_mode_active = false;
+    current_mode = MODE_SAFE;
+
+    /* Stop current advertising */
+    err = bt_le_ext_adv_stop(adv_set);
+    if (err && err != -EALREADY) {
+        LOG_WRN("Failed to stop advertising: %d", err);
+    }
+
+    /* Update advertising data to safe mode */
+    adv_data[1].data = &mfg_data_safe;
+    adv_data[1].data_len = sizeof(mfg_data_safe);
+    
+    err = bt_le_ext_adv_set_data(adv_set, adv_data, ARRAY_SIZE(adv_data), NULL, 0);
+    if (err) {
+        LOG_ERR("Failed to update advertising data: %d", err);
+        return;
+    }
+
+    /* Update advertising parameters for 10s interval */
+    adv_param.id = 0;
+    adv_param.sid = 0;
+    adv_param.secondary_max_skip = 0;
+    adv_param.options = BT_LE_ADV_OPT_USE_IDENTITY;
+    adv_param.interval_min = ADV_INT_SAFE_MIN;
+    adv_param.interval_max = ADV_INT_SAFE_MAX;
+    adv_param.peer = NULL;
+
+    err = bt_le_ext_adv_update_param(adv_set, &adv_param);
+    if (err) {
+        LOG_ERR("Failed to update adv parameters: %d", err);
+        return;
+    }
+
+    /* Start continuous safe mode advertising */
+    start_param.timeout = 0;
+    start_param.num_events = 0;  /* Advertise indefinitely */
+
+    err = bt_le_ext_adv_start(adv_set, &start_param);
+    if (err) {
+        LOG_ERR("Failed to start safe mode advertising: %d", err);
+        return;
+    }
+
+    LOG_INF("SAFE mode active (ID=%d, 3s interval, continuous)", STUDENT_ID);
+}
+
+/*
+ * Work handler: Process button press and trigger DANGER mode
+ */
+static void button_work_fn(struct k_work *work)
+{
+    int err;
+    struct bt_le_adv_param adv_param;
+    struct bt_le_ext_adv_start_param start_param;
+
+    /* Ignore button press if already in danger mode */
+    if (danger_mode_active) {
+        LOG_WRN("Button pressed during DANGER mode - ignoring (no extension)");
+        return;
+    }
+
+    LOG_WRN("DANGER MODE TRIGGERED!");
+
+    danger_mode_active = true;
+    current_mode = MODE_DANGER;
+
+    /* Stop current advertising */
+    err = bt_le_ext_adv_stop(adv_set);
+    if (err && err != -EALREADY) {
+        LOG_WRN("Failed to stop advertising: %d", err);
+    }
+
+    /* Update advertising data to danger mode */
+    adv_data[1].data = &mfg_data_danger;
+    adv_data[1].data_len = sizeof(mfg_data_danger);
+    
+    err = bt_le_ext_adv_set_data(adv_set, adv_data, ARRAY_SIZE(adv_data), NULL, 0);
+    if (err) {
+        LOG_ERR("Failed to update advertising data: %d", err);
+        danger_mode_active = false;
+        current_mode = MODE_SAFE;
+        return;
+    }
+
+    /* Update advertising parameters for 5s interval */
+    adv_param.id = 0;
+    adv_param.sid = 0;
+    adv_param.secondary_max_skip = 0;
+    adv_param.options = BT_LE_ADV_OPT_USE_IDENTITY;
+    adv_param.interval_min = ADV_INT_DANGER_MIN;
+    adv_param.interval_max = ADV_INT_DANGER_MAX;
+    adv_param.peer = NULL;
+
+    err = bt_le_ext_adv_update_param(adv_set, &adv_param);
+    if (err) {
+        LOG_ERR("Failed to update adv parameters: %d", err);
+        danger_mode_active = false;
+        current_mode = MODE_SAFE;
+        return;
+    }
+
+    /* Start advertising for EXACTLY 3 events */
+    start_param.timeout = 0;
+    start_param.num_events = DANGER_TRANSMIT_COUNT;
+
+    err = bt_le_ext_adv_start(adv_set, &start_param);
+    if (err) {
+        LOG_ERR("Failed to start danger mode advertising: %d", err);
+        danger_mode_active = false;
+        current_mode = MODE_SAFE;
+        return;
+    }
+
+    LOG_INF("DANGER mode active (ID=%d, 2s interval, %d transmissions)", 
+            STUDENT_ID, DANGER_TRANSMIT_COUNT);
+}
+
+/*
+ * Button interrupt handler (ISR context)
+ */
+static void button_isr(const struct device *dev,
+                       struct gpio_callback *cb,
+                       uint32_t pins)
+{
+    /* Submit work to system workqueue for processing */
+    k_work_submit(&button_work);
+}
+
+/*
+ * Initialize GPIO (Button only - LED disabled for low power)
+ */
+static int init_gpio(void)
+{
+    int err;
+
+    LOG_INF("Initializing GPIO...");
+
+    if (!device_is_ready(gpio_dev)) {
+        LOG_ERR("GPIO device not ready");
+        return -ENODEV;
+    }
+
+    /* Configure Button with pull-up */
+    err = gpio_pin_configure(gpio_dev, BUTTON_PIN, GPIO_INPUT | GPIO_PULL_UP);
+    if (err) {
+        LOG_ERR("Failed to configure button pin %d: %d", BUTTON_PIN, err);
+        return err;
+    }
+
+    /* Enable button interrupt on falling edge (button press) */
+    err = gpio_pin_interrupt_configure(gpio_dev, BUTTON_PIN, GPIO_INT_EDGE_FALLING);
+    if (err) {
+        LOG_ERR("Failed to configure button interrupt: %d", err);
+        return err;
+    }
+
+    /* Setup callback */
+    gpio_init_callback(&button_cb_data, button_isr, BIT(BUTTON_PIN));
+    err = gpio_add_callback(gpio_dev, &button_cb_data);
+    if (err) {
+        LOG_ERR("Failed to add button callback: %d", err);
+        return err;
+    }
+
+    LOG_INF("GPIO initialized (Button: Pin %d)", BUTTON_PIN);
+    return 0;
+}
+
+/*
+ * Initialize Bluetooth with Extended Advertising
+ */
+static int init_bluetooth(void)
+{
+    int err;
+    struct bt_le_adv_param adv_param;
+    struct bt_le_ext_adv_start_param start_param;
+
+    LOG_INF("Initializing Bluetooth...");
+
+    /* Enable Bluetooth */
+    err = bt_enable(NULL);
+    if (err) {
+        LOG_ERR("Bluetooth init failed: %d", err);
+        return err;
+    }
+    LOG_INF("Bluetooth enabled");
+
+    /* Create extended advertising set */
+    adv_param.id = 0;
+    adv_param.sid = 0;
+    adv_param.secondary_max_skip = 0;
+    adv_param.options = BT_LE_ADV_OPT_USE_IDENTITY;
+    adv_param.interval_min = ADV_INT_SAFE_MIN;
+    adv_param.interval_max = ADV_INT_SAFE_MAX;
+    adv_param.peer = NULL;
+
+    err = bt_le_ext_adv_create(&adv_param, &adv_callbacks, &adv_set);
+    if (err) {
+        LOG_ERR("Failed to create advertising set: %d", err);
+        return err;
+    }
+    LOG_DBG("Extended advertising set created");
+
+    /* Set initial advertising data (safe mode) */
+    err = bt_le_ext_adv_set_data(adv_set, adv_data, ARRAY_SIZE(adv_data), NULL, 0);
+    if (err) {
+        LOG_ERR("Failed to set advertising data: %d", err);
+        return err;
+    }
+    LOG_DBG("Advertising data configured");
+
+    /* Start advertising in SAFE mode (continuous) */
+    start_param.timeout = 0;
+    start_param.num_events = 0;  /* Advertise indefinitely */
+
+    err = bt_le_ext_adv_start(adv_set, &start_param);
+    if (err) {
+        LOG_ERR("Failed to start advertising: %d", err);
+        return err;
+    }
+
+    LOG_INF("Bluetooth initialized and advertising");
+    LOG_INF("Mode: SAFE | Student ID: %d | Interval: 3s", STUDENT_ID);
+
+    return 0;
+}
+
+/*
+ * Main entry point
+ */
+int main(void)
+{
+    int err;
+
+    /* Initialize RTT early for pyocd */
+    SEGGER_RTT_Init();
+
+    LOG_INF("========================================");
+    LOG_INF("  SCRC Ultra-Low-Power Safety Beacon");
+    LOG_INF("  Student ID: %d", STUDENT_ID);
+    LOG_INF("  Version: 2.0");
+    LOG_INF("========================================");
+
+    /* Initialize work queues */
+    k_work_init(&button_work, button_work_fn);
+    k_work_init(&safe_mode_work, safe_mode_work_fn);
+
+    /* Initialize GPIO */
+    err = init_gpio();
+    if (err) {
+        LOG_ERR("GPIO initialization failed: %d", err);
+        return 0;
+    }
+
+    /* Initialize Bluetooth */
+    err = init_bluetooth();
+    if (err) {
+        LOG_ERR("Bluetooth initialization failed: %d", err);
+        return 0;
+    }
+
+    LOG_INF("========================================");
+    LOG_INF("System ready - Ultra-Low-Power Mode");
+    LOG_INF("Safe: 3s interval (continuous)");
+    LOG_INF("Danger: 2s interval (3 transmissions)");
+    LOG_INF("Press button on pin %d to trigger", BUTTON_PIN);
+    LOG_INF("========================================");
+
+    return 0;
+}
