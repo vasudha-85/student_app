@@ -91,6 +91,21 @@ def cleanup_stale_location_data():
     except Exception as e:
         logger.error(f"Error cleaning stale location data: {e}")
 
+import httpx
+
+BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
+
+async def forward_to_backend(notification: dict):
+    async with httpx.AsyncClient() as client:
+        try:
+            resp = await client.post(f"{BACKEND_URL}/location", json=notification)
+            if resp.status_code == 200:
+                logger.info(f"✅ Forwarded to backend: Student {notification.get('server_id')}")
+            else:
+                logger.error(f"❌ Backend error: {resp.status_code} - {resp.text}")
+        except Exception as e:
+            logger.error(f"❌ Failed to forward to backend: {e}")
+
 
 # ============================================================================
 # MQTT Client Functions - Local broker integration
@@ -185,7 +200,10 @@ def on_mqtt_message(client, userdata, msg):
             student_id = notification['server_id']
             classroom = notification['classroom']
             rssi = notification['rssi']
-            
+            notifications.append(notification)
+            asyncio.create_task(forward_to_backend(notification))
+
+
             # Track RSSI for this student in this classroom
             if student_id not in student_locations:
                 student_locations[student_id] = {}
@@ -546,7 +564,10 @@ async def receive_notification(request: Request):
                 student_id = notification['server_id']
                 classroom = notification['classroom']
                 rssi = notification['rssi']
-                
+                notifications.append(notification)
+                asyncio.create_task(forward_to_backend(notification))
+
+
                 # If RSSI is None, queue anyway (no filtering possible)
                 if rssi is None:
                     notifications.append(notification)
@@ -759,3 +780,4 @@ if __name__ == "__main__":
         port=8018,
         log_level="info"
     )
+

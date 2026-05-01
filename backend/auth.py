@@ -1,24 +1,48 @@
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
-from typing import Optional
-from db import conn, cursor
+from fastapi import APIRouter, HTTPException, Depends, Header, UploadFile, File
+from pydantic import BaseModel, field_validator
+from typing import Optional, List
+from db import get_connection
 import bcrypt
+from jose import jwt, JWTError
+from datetime import datetime, timedelta
+import os
+from dotenv import load_dotenv
+import pandas as pd
+
+load_dotenv()
 
 router = APIRouter()
 
 # =========================
-# REQUEST MODELS (Swagger)
+# ENV CONFIG
 # =========================
+SECRET_KEY = os.getenv("JWT_SECRET")
+ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", 60))
 
+
+# =========================
+# MODELS
+# =========================
 class SignupRequest(BaseModel):
     username: str
+    email: str
     password: str
     role: str
-    student_id: Optional[str] = None
+    mobile_number: Optional[str] = None
+    school_id: Optional[int] = None
+    student_ids: Optional[List[str]] = None
+
+    @field_validator("role")
+    def validate_role(cls, v):
+        if v.lower() not in ["parent", "school_admin"]:
+            raise ValueError("Invalid role")
+        return v.lower()
 
 
 class LoginRequest(BaseModel):
-    username: str
+    username: Optional[str] = None
+    email: Optional[str] = None
     password: str
 
 
@@ -28,143 +52,308 @@ class ResetPasswordRequest(BaseModel):
 
 
 # =========================
-# SIGNUP (ROLE BASED)
+# JWT FUNCTIONS
+# =========================
+def create_access_token(data: dict):
+    to_encode = data.copy()
+    expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode.update({"exp": expire})
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def get_current_user(authorization: str = Header(...)):
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Invalid token format")
+
+    token = authorization.split(" ")[1]
+
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = payload.get("user_id")
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT id, role, status, school_id
+        FROM users WHERE id=%s
+    """, (user_id,))
+    user = cursor.fetchone()
+
+    cursor.close()
+    conn.close()
+
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return {
+        "id": user[0],
+        "role": user[1],
+        "status": user[2],
+        "school_id": user[3]
+    }
+
+
+def require_role(role: str):
+    def checker(user=Depends(get_current_user)):
+        if user["role"] != role:
+            raise HTTPException(status_code=403, detail="Access denied")
+
+        if user["status"] != "approved":
+            raise HTTPException(status_code=403, detail="User not approved")
+
+        return user
+    return checker
+
+
+# =========================
+# AUTH APIs
 # =========================
 @router.post("/signup")
 def signup(data: SignupRequest):
 
-    username = data.username
-    password = data.password
-    role = data.role.upper()
-    student_id = data.student_id
+    conn = get_connection()
+    cursor = conn.cursor()
 
-    # Check if user already exists
-    cursor.execute("SELECT id FROM users WHERE username=%s", (username,))
+    # check exists
+    cursor.execute(
+        "SELECT id FROM users WHERE username=%s OR email=%s",
+        (data.username, data.email)
+    )
     if cursor.fetchone():
-        raise HTTPException(status_code=400, detail="User already exists")
+        raise HTTPException(status_code=400, detail="User exists")
 
-    linked_id = None
+    student_db_ids = []
 
-    # =========================
-    # ROLE LOGIC
-    # =========================
+    if data.role == "school_admin":
 
-    if role == "STUDENT":
-        if not student_id:
-            raise HTTPException(status_code=400, detail="student_id required")
+        if not data.school_id:
+            raise HTTPException(status_code=400, detail="school_id required")
 
-        cursor.execute("SELECT id FROM students WHERE student_id=%s", (student_id,))
-        student = cursor.fetchone()
+        cursor.execute("SELECT status FROM schools WHERE id=%s", (data.school_id,))
+        school = cursor.fetchone()
 
-        if not student:
-            raise HTTPException(status_code=404, detail="Student not found")
+        if not school:
+            raise HTTPException(status_code=404, detail="School not found")
 
-        linked_id = student[0]
+        if school[0] != "approved":
+            raise HTTPException(status_code=400, detail="School not approved")
 
-    elif role == "PARENT":
-        if not student_id:
-            raise HTTPException(status_code=400, detail="student_id required")
+        data.mobile_number = None
 
-        cursor.execute("SELECT id FROM students WHERE student_id=%s", (student_id,))
-        student = cursor.fetchone()
+    elif data.role == "parent":
 
-        if not student:
-            raise HTTPException(status_code=404, detail="Student not found")
+        if not data.mobile_number:
+            raise HTTPException(status_code=400, detail="mobile_number required")
 
-        linked_id = student[0]
+        if data.student_ids:
+            for sid in data.student_ids:
+                cursor.execute("""
+                    SELECT id FROM students WHERE LOWER(student_id)=LOWER(%s)
+                """, (sid.strip(),))
+                student = cursor.fetchone()
 
-    elif role == "SCHOOL_ADMIN":
-        # Optional: later link with school_id
-        linked_id = None
+                if not student:
+                    raise HTTPException(404, f"Student not found: {sid}")
 
-    elif role == "SYSTEM_ADMIN":
-        linked_id = None
+                student_db_ids.append(student[0])
 
-    else:
-        raise HTTPException(status_code=400, detail="Invalid role")
+    hashed = bcrypt.hashpw(data.password.encode(), bcrypt.gensalt()).decode()
 
-    # =========================
-    # PASSWORD HASHING
-    # =========================
-    hashed_password = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
-
-    # =========================
-    # INSERT USER
-    # =========================
     cursor.execute("""
-        INSERT INTO users (username, password_hash, role, linked_id)
-        VALUES (%s, %s, %s, %s)
+        INSERT INTO users (username, email, password_hash, role, mobile_number, school_id)
+        VALUES (%s,%s,%s,%s,%s,%s)
         RETURNING id
-    """, (username, hashed_password, role, linked_id))
+    """, (
+        data.username,
+        data.email,
+        hashed,
+        data.role,
+        data.mobile_number,
+        data.school_id
+    ))
 
     user_id = cursor.fetchone()[0]
+
+    # link children
+    for sid in student_db_ids:
+        cursor.execute("""
+            INSERT INTO parent_child_map (parent_id, student_id)
+            VALUES (%s,%s) ON CONFLICT DO NOTHING
+        """, (user_id, sid))
+
     conn.commit()
+    cursor.close()
+    conn.close()
 
-    return {
-        "message": "User created successfully",
-        "user_id": user_id,
-        "username": username,
-        "role": role,
-        "linked_id": linked_id
-    }
+    return {"message": "User created", "user_id": user_id}
 
-
-# =========================
-# LOGIN
-# =========================
 @router.post("/login")
 def login(data: LoginRequest):
 
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    # ✅ validate input
+    if not data.username and not data.email:
+        raise HTTPException(status_code=400, detail="username or email required")
+
     cursor.execute("""
-        SELECT id, password_hash, role, linked_id
+        SELECT id, password_hash, role, status
         FROM users
-        WHERE username=%s
-    """, (data.username,))
+        WHERE username=%s OR email=%s
+    """, (data.username, data.email))
 
     user = cursor.fetchone()
 
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    user_id, hashed_password, role, linked_id = user
+    user_id, password_hash, role, status = user
 
-    # Verify password
-    if not bcrypt.checkpw(data.password.encode(), hashed_password.encode()):
+    if status != "approved":
+        raise HTTPException(status_code=403, detail="User not approved")
+
+    if not bcrypt.checkpw(data.password.encode(), password_hash.encode()):
         raise HTTPException(status_code=401, detail="Invalid password")
 
-    return {
-        "message": "Login successful",
+    # ✅ generate tokens
+    access_token = create_access_token({
         "user_id": user_id,
-        "username": data.username,
-        "role": role,
-        "linked_id": linked_id
+        "role": role
+    })
+
+    refresh_token = create_refresh_token({
+        "user_id": user_id
+    })
+
+    # ✅ store refresh token in DB
+    cursor.execute("""
+        UPDATE users
+        SET refresh_token=%s,
+            last_login=NOW()
+        WHERE id=%s
+    """, (refresh_token, user_id))
+
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer"
     }
+@router.post("/refresh")
+def refresh_token_api(refresh_token: str):
 
+    try:
+        payload = jwt.decode(refresh_token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = payload.get("user_id")
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
 
-# =========================
-# RESET PASSWORD
-# =========================
-@router.post("/reset-password")
-def reset_password(data: ResetPasswordRequest):
+    conn = get_connection()
+    cursor = conn.cursor()
 
-    # Check user exists
-    cursor.execute("SELECT id FROM users WHERE username=%s", (data.username,))
+    cursor.execute("""
+        SELECT role FROM users
+        WHERE id=%s AND refresh_token=%s
+    """, (user_id, refresh_token))
+
     user = cursor.fetchone()
 
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise HTTPException(status_code=401, detail="Token mismatch")
 
-    # Hash new password
-    hashed_password = bcrypt.hashpw(data.new_password.encode(), bcrypt.gensalt()).decode()
+    role = user[0]
 
-    cursor.execute("""
-        UPDATE users
-        SET password_hash=%s
-        WHERE username=%s
-    """, (hashed_password, data.username))
+    new_access_token = create_access_token({
+        "user_id": user_id,
+        "role": role
+    })
+
+    cursor.close()
+    conn.close()
+
+    return {"access_token": new_access_token}
+
+# =========================
+# PROFILE
+# =========================
+@router.get("/profile")
+def profile(user=Depends(get_current_user)):
+    return user
+
+
+# =========================
+# UPLOAD STUDENTS (ADMIN ONLY)
+# =========================
+@router.post("/upload-students")
+async def upload_students(
+    school_id: int,
+    file: UploadFile = File(...),
+    user=Depends(require_role("school_admin"))
+):
+
+    if user["school_id"] != school_id:
+        raise HTTPException(403, "Invalid school")
+
+    df = pd.read_excel(file.file)
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    inserted = 0
+
+    for _, row in df.iterrows():
+        sid = str(row["student_id"]).strip().upper()
+
+        cursor.execute(
+            "SELECT id FROM students WHERE student_id=%s", (sid,)
+        )
+        if cursor.fetchone():
+            continue
+
+        cursor.execute("""
+            INSERT INTO students (student_id, name, class, school_id)
+            VALUES (%s,%s,%s,%s)
+        """, (
+            sid,
+            row["name"],
+            row["class"],
+            school_id
+        ))
+        inserted += 1
 
     conn.commit()
+    cursor.close()
+    conn.close()
 
-    return {
-        "message": "Password reset successful"
-    }
+    return {"inserted": inserted}
+
+
+# =========================
+# GET CHILDREN (PARENT ONLY)
+# =========================
+@router.get("/my-children")
+def my_children(user=Depends(require_role("parent"))):
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT s.student_id, s.name, s.class
+        FROM parent_child_map pcm
+        JOIN students s ON pcm.student_id = s.id
+        WHERE pcm.parent_id=%s
+    """, (user["id"],))
+
+    data = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    return {"children": data}
